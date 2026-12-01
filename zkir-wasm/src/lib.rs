@@ -20,12 +20,13 @@ use transient_crypto::proofs::Zkir as ZkirTrait;
 use transient_crypto::{
     curve::Fr,
     proofs::{
-        KeyLocation, ParamsProver, ParamsProverProvider, ProofPreimage, ProvingKeyMaterial,
-        Resolver,
+        KeyLocation, ParamsProver, ParamsProverProvider, ParamsVerifier, ProofPreimage,
+        ProvingKeyMaterial, Resolver,
     },
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
+use zkir::ir_instructions::prepare_verification::verify_inner_proof;
 
 struct JsKeyProvider(JsValue);
 
@@ -288,4 +289,28 @@ impl Zkir {
         tagged_serialize(&self.0, &mut buf)?;
         Ok(buf[..].into())
     }
+}
+
+/// Wasm binding for [`verify_inner_proof`]: reads `params` from a Midnight SRS
+/// file of any degree and the instance as JS bigints, throwing on any failure.
+#[wasm_bindgen(js_name = "checkInnerProof")]
+pub fn check_inner_proof(
+    params: Uint8Array,
+    vk_blob: Uint8Array,
+    instance: Vec<JsValue>,
+    proof: Uint8Array,
+) -> Result<(), JsError> {
+    let params = ParamsVerifier::read(&params.to_vec()[..])?;
+    let instance = instance
+        .into_iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let bi = v
+                .dyn_into::<BigInt>()
+                .map_err(|_| JsError::new(&format!("public input {i} is not a bigint")))?;
+            fr_from_bigint(bi).map(|fr| fr.0)
+        })
+        .collect::<Result<Vec<_>, JsError>>()?;
+    verify_inner_proof(&params, &vk_blob.to_vec(), &instance, &proof.to_vec())
+        .map_err(|e| JsError::new(&e.to_string()))
 }

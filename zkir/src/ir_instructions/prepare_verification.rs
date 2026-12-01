@@ -37,7 +37,7 @@ use midnight_proofs::{
 use midnight_zk_stdlib::{KZG, MidnightVK, ZkStdLib};
 use sha2::{Digest, Sha256};
 use transient_crypto::curve::outer;
-use transient_crypto::proofs::DeferredAccumulator;
+use transient_crypto::proofs::{DeferredAccumulator, ParamsVerifier};
 
 use crate::ir::{Identifier, Instruction as I, IrSource, Operand};
 use crate::ir_instructions::accumulate::{from_accumulator, trivial_accumulator};
@@ -133,6 +133,28 @@ pub fn prepare_verification_incircuit(
     AssignedAccumulator::scale_by_bit(layouter, scalar_chip, guard, &mut acc)?;
     acc.collapse(layouter, bls, scalar_chip)?;
     Ok(acc)
+}
+
+/// Verifies an inner proof off-circuit, pairing included, against `params`.
+///
+/// For a prover to check an inner proof before passing it as an `inner_proof`
+/// witness. `prepare_verification` defers the pairing to an accumulator, so a
+/// false inner proof is otherwise only rejected once the outer circuit has been
+/// proven and its proof verified.
+///
+/// Only the proof's own accumulator is checked; one carried in its instance is
+/// left to the outer circuit.
+pub fn verify_inner_proof(
+    params: &ParamsVerifier,
+    vk_blob: &[u8],
+    instance: &[outer::Scalar],
+    proof: &[u8],
+) -> anyhow::Result<()> {
+    let acc = prepare_verification_offcircuit(vk_blob, instance, proof, true)?;
+    if !acc.check(params) {
+        bail!("the inner proof does not hold for this verifying key and instance");
+    }
+    Ok(())
 }
 
 /// Tracks that each `inner_proof` binding is used by exactly one

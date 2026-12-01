@@ -28,6 +28,11 @@ ZKIR 4 only; ZKIR 3 stays on the `zkir-v3` branch and the 3.x releases.
   instructions. `prepare_verification` outputs an accumulator, which must
   reach exactly one `verify_accumulator` (possibly through `accumulate`).
 
+### WASM bindings
+
+- Add `checkInnerProof`, which verifies an inner proof off-circuit, pairing
+  included.
+
 ### Dependencies
 
 - Move to midnight-zk-stdlib 3.0.0-rc.1 and the matching transient-crypto.

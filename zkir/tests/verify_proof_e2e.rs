@@ -64,7 +64,7 @@ use midnight_zk_stdlib::{
 use midnight_zkir::IrSource;
 use midnight_zkir::ir_instructions::accumulate::trivial_accumulator;
 use midnight_zkir::ir_instructions::prepare_verification::{
-    prepare_verification_incircuit, prepare_verification_offcircuit,
+    prepare_verification_incircuit, prepare_verification_offcircuit, verify_inner_proof,
 };
 use num_bigint::BigUint;
 use num_traits::{Num, One};
@@ -774,6 +774,22 @@ async fn verify_proof_carrying_an_accumulator() {
         trivial_accumulator().as_public_input(),
     );
     outer_verify(&vk, &guarded, guarded_pis);
+}
+
+/// `verify_inner_proof` runs the pairing that `prepare_verification` defers.
+#[actix_rt::test]
+async fn verify_inner_proof_runs_the_pairing() {
+    let inner = scalar_inner_proof(&mut test_rng()).await;
+    let params = &srs().verifier;
+    verify_inner_proof(params, &inner.vk_blob, &inner.pis, &inner.proof)
+        .expect("a true proof verifies");
+
+    // `plonk::prepare` accepts a proof of another statement; only the pairing
+    // rejects it.
+    let other = [inner.pis[0] + Fq::from(1)];
+    let err = verify_inner_proof(params, &inner.vk_blob, &other, &inner.proof)
+        .expect_err("a proof of another statement");
+    assert!(err.to_string().contains("does not hold"), "got: {err}");
 }
 
 // ---------------------------------------------------------------------------

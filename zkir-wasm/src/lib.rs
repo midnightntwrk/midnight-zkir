@@ -26,7 +26,7 @@ use transient_crypto::{
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-use zkir::ir_instructions::prepare_verification::verify_inner_proof;
+use zkir::ir_instructions::prepare_verification::verify_offcircuit;
 
 struct JsKeyProvider(JsValue);
 
@@ -291,10 +291,10 @@ impl Zkir {
     }
 }
 
-/// Wasm binding for [`verify_inner_proof`]: reads `params` from a Midnight SRS
+/// Wasm binding for [`verify_offcircuit`]: reads `params` from a Midnight SRS
 /// file of any degree and the instance as JS bigints, throwing on any failure.
-#[wasm_bindgen(js_name = "checkInnerProof")]
-pub fn check_inner_proof(
+#[wasm_bindgen(js_name = "verifyProof")]
+pub fn verify_proof(
     params: Uint8Array,
     vk_blob: Uint8Array,
     instance: Vec<JsValue>,
@@ -311,6 +311,6 @@ pub fn check_inner_proof(
             fr_from_bigint(bi).map(|fr| fr.0)
         })
         .collect::<Result<Vec<_>, JsError>>()?;
-    verify_inner_proof(&params, &vk_blob.to_vec(), &instance, &proof.to_vec())
+    verify_offcircuit(&params, &vk_blob.to_vec(), &instance, &proof.to_vec())
         .map_err(|e| JsError::new(&e.to_string()))
 }

@@ -38,7 +38,7 @@ export function provingProvider(kmProvider: KeyMaterialProvider): ProvingProvide
 export function jsonIrToBinary(json: String): Uint8Array;
 
 /**
- * Verifies an inner proof against a key and instance, throwing if it is
+ * Verifies a proof against a key and instance, throwing if it is
  * malformed, keyed wrongly, or does not hold for that instance.
  *
  * Includes the pairing that decides whether a well-formed proof is true, so a
@@ -47,7 +47,7 @@ export function jsonIrToBinary(json: String): Uint8Array;
  * `params` is a Midnight SRS file (`bls_midnight_2p<k>`) of any degree; the
  * smallest is the cheapest to read.
  */
-export function checkInnerProof(
+export function verifyProof(
     params: Uint8Array,
     vkBlob: Uint8Array,
     instance: bigint[],

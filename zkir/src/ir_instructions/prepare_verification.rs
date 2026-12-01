@@ -135,16 +135,13 @@ pub fn prepare_verification_incircuit(
     Ok(acc)
 }
 
-/// Verifies an inner proof off-circuit, pairing included, against `params`.
+/// Verifies a proof off-circuit, pairing included, against `params`.
 ///
-/// For a prover to check an inner proof before passing it as an `inner_proof`
+/// For a prover to check a proof before passing it as an `inner_proof`
 /// witness. `prepare_verification` defers the pairing to an accumulator, so a
-/// false inner proof is otherwise only rejected once the outer circuit has been
+/// false proof is otherwise only rejected once the outer circuit has been
 /// proven and its proof verified.
-///
-/// Only the proof's own accumulator is checked; one carried in its instance is
-/// left to the outer circuit.
-pub fn verify_inner_proof(
+pub fn verify_offcircuit(
     params: &ParamsVerifier,
     vk_blob: &[u8],
     instance: &[outer::Scalar],
@@ -152,7 +149,7 @@ pub fn verify_inner_proof(
 ) -> anyhow::Result<()> {
     let acc = prepare_verification_offcircuit(vk_blob, instance, proof, true)?;
     if !acc.check(params) {
-        bail!("the inner proof does not hold for this verifying key and instance");
+        bail!("the proof does not hold for this verifying key and instance");
     }
     Ok(())
 }

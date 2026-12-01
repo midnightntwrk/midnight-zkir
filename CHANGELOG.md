@@ -32,8 +32,7 @@ ZKIR 4 only; ZKIR 3 stays on the `zkir-v3` branch and the 3.x releases.
 
 ### WASM bindings
 
-- Add `checkInnerProof`, which verifies an inner proof off-circuit, pairing
-  included.
+- Add `verifyProof`, which verifies a proof off-circuit, pairing included.
 
 ### Dependencies
 

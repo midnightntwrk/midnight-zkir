@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## ZKIR 4.0.0-rc.2
+
 ### ZKIR 4: a new major version
 
 This release was first planned as a ZKIR 3.x minor version (3.3), and is

@@ -4,6 +4,11 @@
 
 ## ZKIR 4.0.0-rc.2
 
+Second ZKIR 4 release candidate. It covers everything since ZKIR 3.2.0,
+including the changes previously shipped in `4.0.0-rc.1`. New since
+`4.0.0-rc.1`: `cond_select` on accumulators, the `verifyProof` WASM binding,
+and a guarded-off `inner_proof` no longer consumes a witness.
+
 ### ZKIR 4: a new major version
 
 This release was first planned as a ZKIR 3.x minor version (3.3), and is
@@ -15,7 +20,7 @@ ZKIR 4 only; ZKIR 3 stays on the `zkir-v3` branch and the 3.x releases.
   `V0`. Nothing is gated on the version.
 - breaking: the binary tags are bumped: `ir-source[v4-generic]`,
   `ir-instruction[v4]`, `ir-type[v2]`, `zkir-typed-identifier[v2]` and
-  `ir-minor-version[v4]`, and so the prover key's is
+  `ir-minor-version[v4]`, and so the prover key's tag is
   `prover-key[v8](ir-source[v4-generic])`. ZKIR 3 files are refused by tag.
 - breaking: the crates are versioned 4.x, and the WASM bindings are published
   to npm as `@midnightntwrk/zkir-v4` and `@midnight-ntwrk/zkir-v4`.
@@ -31,6 +36,10 @@ ZKIR 4 only; ZKIR 3 stays on the `zkir-v3` branch and the 3.x releases.
   reach exactly one `verify_accumulator` (possibly through `accumulate`).
 - `cond_select` supports `Accumulator`s. It consumes both, so the one not
   selected is never verified.
+- breaking: an `inner_proof` whose guard is `false` no longer consumes a
+  witness. `ProofPreimage::inner_proofs` must hold one entry for each
+  guarded-on `inner_proof`, in instruction order, and no blank entries for
+  guarded-off ones.
 
 ### WASM bindings
 
@@ -38,14 +47,12 @@ ZKIR 4 only; ZKIR 3 stays on the `zkir-v3` branch and the 3.x releases.
 
 ### Dependencies
 
-- Move to midnight-zk-stdlib 3.0.0-rc.1 and the matching transient-crypto.
-  Verifier keys now record how many accumulators their proofs carry, so keys
-  generated before this change are rejected.
 - Move to midnight-zk-stdlib 3.0.0-rc.2 and transient-crypto 4.0.0-rc.0.
-  The range-check chip replaces the pow2range chip, so circuits use one
+  Verifier keys now record how many accumulators their proofs carry. The
+  range-check chip replaces the pow2range chip, so circuits use one
   range-check group instead of four pow2range columns. This changes the
-  verifying keys of every circuit, and keys generated with 3.0.0-rc.1 are
-  rejected.
+  verifying keys of every circuit, and keys generated with ZKIR 3 or with
+  midnight-zk-stdlib 3.0.0-rc.1 are rejected.
 
 ## ZKIR 3.2.0
 

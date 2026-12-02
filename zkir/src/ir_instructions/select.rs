@@ -11,13 +11,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use midnight_circuits::instructions::ControlFlowInstructions;
-use midnight_circuits::types::AssignedBit;
+use midnight_circuits::instructions::{AssertionInstructions, ControlFlowInstructions};
+use midnight_circuits::types::{AssignedBit, InnerValue};
+use midnight_circuits::verifier::AssignedAccumulator;
+use midnight_curves::Bls12;
 use midnight_proofs::{circuit::Layouter, plonk};
 use midnight_zk_stdlib::ZkStdLib;
 
 use crate::{
-    ir_instructions::F,
+    ir_instructions::{F, accumulate::check_collapsed},
     ir_types::{CircuitValue, IrValue},
 };
 
@@ -39,6 +41,7 @@ use crate::{
 ///   - `Curve25519Point`
 ///   - `Curve25519Base`
 ///   - `Curve25519Scalar`
+///   - `Accumulator`
 ///
 /// # Errors
 ///
@@ -72,6 +75,7 @@ pub fn select_offcircuit(bit: bool, a: &IrValue, b: &IrValue) -> Result<IrValue,
 ///   - `Curve25519Point`
 ///   - `Curve25519Base`
 ///   - `Curve25519Scalar`
+///   - `Accumulator`
 ///
 /// # Errors
 ///
@@ -125,12 +129,43 @@ pub fn select_incircuit(
             (std_lib.curve25519().scalar_field_chip()).select(layouter, bit, s, r)?,
         )),
 
+        (Accumulator(a), Accumulator(b)) => Ok(Accumulator(select_accumulator(
+            std_lib, layouter, bit, a, b,
+        )?)),
+
         _ => Err(plonk::Error::Synthesis(format!(
             "Unsupported cond_select: {:?} ? {:?}",
             a.get_type(),
             b.get_type()
         ))),
     }
+}
+
+/// midnight-circuits has no select on accumulators, so the selected one is
+/// witnessed and its encoding pinned to the selection of the inputs' encodings.
+fn select_accumulator(
+    std_lib: &ZkStdLib,
+    layouter: &mut impl Layouter<F>,
+    bit: &AssignedBit<F>,
+    a: &AssignedAccumulator<Bls12>,
+    b: &AssignedAccumulator<Bls12>,
+) -> Result<AssignedAccumulator<Bls12>, plonk::Error> {
+    check_collapsed(a)?;
+    check_collapsed(b)?;
+    let bls = std_lib.bls12_381();
+    let value =
+        (bit.value().zip(a.value()).zip(b.value())).map(|((bit, a), b)| if bit { a } else { b });
+    let selected =
+        AssignedAccumulator::assign_collapsed(layouter, bls, bls.scalar_field_chip(), &[], value)?;
+
+    let a_pi = a.in_circuit_as_public_input(layouter, bls)?;
+    let b_pi = b.in_circuit_as_public_input(layouter, bls)?;
+    let selected_pi = selected.in_circuit_as_public_input(layouter, bls)?;
+    for ((x, y), z) in a_pi.iter().zip(&b_pi).zip(&selected_pi) {
+        let expected = std_lib.select(layouter, bit, x, y)?;
+        std_lib.assert_equal(layouter, z, &expected)?;
+    }
+    Ok(selected)
 }
 
 #[cfg(test)]

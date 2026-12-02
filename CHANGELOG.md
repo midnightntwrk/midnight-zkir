@@ -27,6 +27,12 @@ ZKIR 4 only; ZKIR 3 stays on the `zkir-v3` branch and the 3.x releases.
 - Add the `Accumulator` type and the `accumulate` and `verify_accumulator`
   instructions. `prepare_verification` outputs an accumulator, which must
   reach exactly one `verify_accumulator` (possibly through `accumulate`).
+- `cond_select` supports `Accumulator`s. It consumes both, so the one not
+  selected is never verified.
+
+### WASM bindings
+
+- Add `verifyProof`, which verifies a proof off-circuit, pairing included.
 
 ### Dependencies
 

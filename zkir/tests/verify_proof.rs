@@ -290,13 +290,11 @@ fn surplus_witness_or_vk_is_rejected() {
         &bind_and_verify_off(&[vk_hash_hex(&VK_BLOB_A)]),
         vec![VK_BLOB_A.to_vec()],
     );
-    let err = expect_check_err(&paired, preimage(2));
+    let err = expect_check_err(&paired, preimage(1));
     assert!(err.contains("proof witnesses"), "got: {err}");
 
     ir("").check(&preimage(0)).expect("empty circuit");
-    paired
-        .check(&preimage(1))
-        .expect("one binding, one witness");
+    paired.check(&preimage(0)).expect("guarded off, no witness");
 }
 
 /// The `inner_proof` / `prepare_verification` text format round-trips through JSON.
@@ -391,6 +389,27 @@ fn every_accumulator_is_verified_exactly_once() {
         err.contains("`copy` cannot take an accumulator"),
         "got: {err}"
     );
+}
+
+/// `cond_select` on accumulators consumes both, and its output must be
+/// verified in turn.
+#[test]
+fn cond_select_consumes_both_accumulators() {
+    let two = r#"{ "op": "private_input", "guard": "0x00", "type": "Accumulator", "output": "%x" },
+        { "op": "private_input", "guard": "0x00", "type": "Accumulator", "output": "%y" },
+        { "op": "cond_select", "bit": "0x01", "a": "%x", "b": "%y", "output": "%s" }"#;
+
+    let verified = format!(r#"{two},{{ "op": "verify_accumulator", "input": "%s" }}"#);
+    ir(&verified)
+        .check(&preimage(0))
+        .expect("both consumed, the selection verified");
+
+    let err = expect_check_err(&ir(two), preimage(0));
+    assert!(err.contains("never verified"), "got: {err}");
+
+    let reused = format!(r#"{verified},{{ "op": "verify_accumulator", "input": "%x" }}"#);
+    let err = expect_check_err(&ir(&reused), preimage(0));
+    assert!(err.contains("not an unconsumed accumulator"), "got: {err}");
 }
 
 /// The accumulator instructions round-trip through JSON and binary.

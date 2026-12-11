@@ -46,6 +46,7 @@ use anyhow::{anyhow, bail};
 use base_crypto::fab::{Alignment, AlignmentAtom, AlignmentSegment};
 use base_crypto::repr::BinaryHashRepr;
 use group::Group;
+use midnight_circuits::CircuitField;
 use midnight_circuits::instructions::{
     ArithInstructions, AssertionInstructions, AssignmentInstructions, BinaryInstructions,
     ControlFlowInstructions, ConversionInstructions, DecompositionInstructions,
@@ -1361,7 +1362,20 @@ impl Relation for IrSource {
                     let b_val = resolve_operand(std, layouter, &memory, b)?;
                     let a: AssignedNative<_> = a_val.try_into()?;
                     let b: AssignedNative<_> = b_val.try_into()?;
-                    let bit = std.lower_than(layouter, &a, &b, u32::max(*bits + *bits % 2, 4))?;
+                    let n = u32::max(*bits + *bits % 2, 4);
+                    // `lower_than` panics on a known value wider than `n` bits (#115).
+                    let too_wide = |x: &AssignedNative<outer::Scalar>| {
+                        x.value()
+                            .error_if_known_and(|c| c.to_biguint().bits() > u64::from(n))
+                            .is_err()
+                    };
+                    let bit = if too_wide(&a) || too_wide(&b) {
+                        let zero = std.assign_fixed(layouter, outer::Scalar::from(0))?;
+                        std.assert_non_zero(layouter, &zero)?;
+                        std.assign_fixed(layouter, false)?
+                    } else {
+                        std.lower_than(layouter, &a, &b, n)?
+                    };
                     let result = CircuitValue::Native(std.convert(layouter, &bit)?);
                     mem_insert(output.clone(), result, &mut memory)?;
                 }

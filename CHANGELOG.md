@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fix: `less_than` with an operand known at key generation (a constant, or
+  computed from constants) that is wider than its comparison width, `bits`
+  rounded up to even and at least 4, no longer panics; the circuit is
+  unsatisfiable instead (#115).
+
 ## ZKIR 4.0.0-rc.2
 
 Second ZKIR 4 release candidate. It covers everything since ZKIR 3.2.0,

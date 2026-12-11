@@ -3852,4 +3852,114 @@ mod proof_tests {
             "a Native constant with 2 field elements should be rejected"
         );
     }
+
+    // #115
+    const LESS_THAN_UNDERFLOW: &str = r#"{
+       "version": { "major": 4, "minor": 0 },
+       "inputs": [],
+       "outputs": [],
+       "do_communications_commitment": false,
+       "instructions": [
+           { "op": "neg", "output": "%neg.0", "a": "0x01" },
+           { "op": "less_than", "output": "%t.1", "a": "0x00", "b": "%neg.0", "bits": 4 }
+       ]
+    }"#;
+    const LESS_THAN_LITERAL_OVERFLOW: &str = r#"{
+       "version": { "major": 4, "minor": 0 },
+       "inputs": [],
+       "outputs": [],
+       "do_communications_commitment": false,
+       "instructions": [
+           { "op": "less_than", "output": "%t.1", "a": "0x00", "b": "0x0001", "bits": 8 }
+       ]
+    }"#;
+    const LESS_THAN_COPY_OVERFLOW: &str = r#"{
+       "version": { "major": 4, "minor": 0 },
+       "inputs": [],
+       "outputs": [],
+       "do_communications_commitment": false,
+       "instructions": [
+           { "op": "constrain_bits", "val": "0x0001", "bits": 8 },
+           { "op": "copy", "output": "%a.0", "val": "0x0001" },
+           { "op": "less_than", "output": "%t.1", "a": "0xff", "b": "%a.0", "bits": 8 },
+           { "op": "cond_select", "output": "%t.2", "bit": "%t.1", "a": "0x00", "b": "0x01" },
+           { "op": "assert", "cond": "%t.2" }
+       ]
+    }"#;
+    const LESS_THAN_UNDERFLOW_AFTER_ASSERT: &str = r#"{
+       "version": { "major": 4, "minor": 0 },
+       "inputs": [],
+       "outputs": ["Scalar<BLS12-381>"],
+       "do_communications_commitment": true,
+       "instructions": [
+           { "op": "impact", "guard": "0x01", "inputs": ["0x10", "0x01", "0x01", "0x01", "0x00"] },
+           { "op": "impact", "guard": "0x01", "inputs": ["0x11", "0x01", "0x01", "0x01", "0x01"] },
+           { "op": "impact", "guard": "0x01", "inputs": ["0x91"] },
+           { "op": "assert", "cond": "0x00" },
+           { "op": "neg", "output": "%neg.0", "a": "0x01" },
+           { "op": "add", "output": "%a.1", "a": "0x00", "b": "%neg.0" },
+           { "op": "mul", "output": "%t.2", "a": "0x0008", "b": "%a.1" },
+           { "op": "less_than", "output": "%t.3", "a": "0x0008", "b": "%t.2", "bits": 43 },
+           { "op": "cond_select", "output": "%t.4", "bit": "%t.3", "a": "0x00", "b": "0x01" },
+           { "op": "assert", "cond": "%t.4" },
+           { "op": "neg", "output": "%neg.5", "a": "%t.2" },
+           { "op": "add", "output": "%t.6", "a": "0x0008", "b": "%neg.5" },
+           { "op": "output", "vals": ["%t.6"] }
+       ]
+    }"#;
+    // Known, but in an advice cell rather than a fixed one.
+    const LESS_THAN_RECONSTITUTED_OVERFLOW: &str = r#"{
+       "version": { "major": 4, "minor": 0 },
+       "inputs": [],
+       "outputs": [],
+       "do_communications_commitment": false,
+       "instructions": [
+           { "op": "reconstitute_field", "output": "%r.0", "divisor": "0x01", "modulus": "0x00", "bits": 8 },
+           { "op": "less_than", "output": "%t.1", "a": "0x00", "b": "%r.0", "bits": 8 }
+       ]
+    }"#;
+
+    #[actix_rt::test]
+    async fn test_less_than_wide_constant_keygen() {
+        for ir_raw in [
+            LESS_THAN_UNDERFLOW,
+            LESS_THAN_LITERAL_OVERFLOW,
+            LESS_THAN_COPY_OVERFLOW,
+            LESS_THAN_UNDERFLOW_AFTER_ASSERT,
+            LESS_THAN_RECONSTITUTED_OVERFLOW,
+        ] {
+            let ir = IrSource::load(ir_raw.as_bytes()).unwrap();
+            ir.keygen(&TestParams).await.unwrap();
+        }
+    }
+
+    #[actix_rt::test]
+    async fn test_less_than_wide_constant_unsatisfiable() {
+        // Skips preprocess, which rejects the wide operand off-circuit.
+        async fn prove_and_verify(ir_raw: &str) -> anyhow::Result<()> {
+            let ir = IrSource::load(ir_raw.as_bytes()).unwrap();
+            let (pk, vk) = ir.keygen(&TestParams).await.unwrap();
+            let proof = ir
+                .prove_unchecked(
+                    &mut ChaCha20Rng::from_seed([42; 32]),
+                    &TestParams,
+                    pk,
+                    Preprocessed {
+                        memory: HashMap::new(),
+                        pis: vec![42.into()],
+                        pi_skips: vec![],
+                        binding_input: 42.into(),
+                        comm_comm: None,
+                        inner_proofs: vec![],
+                    },
+                )
+                .await?;
+            vk.verify(&PARAMS_VERIFIER, &proof, [42.into()].into_iter())
+        }
+
+        let fits = LESS_THAN_LITERAL_OVERFLOW.replace("0x0001", "0xff");
+        prove_and_verify(&fits).await.unwrap();
+
+        assert!(prove_and_verify(LESS_THAN_LITERAL_OVERFLOW).await.is_err());
+    }
 }

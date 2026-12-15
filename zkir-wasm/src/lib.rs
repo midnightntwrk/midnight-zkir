@@ -267,8 +267,11 @@ impl Zkir {
     }
 
     #[wasm_bindgen(js_name = "getK")]
-    pub fn get_k(&self) -> u8 {
-        self.0.k()
+    pub fn get_k(&self) -> Result<u8, JsError> {
+        self.0
+            .check_synthesis()
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        Ok(self.0.k())
     }
 
     #[wasm_bindgen(js_name = "fromJson")]

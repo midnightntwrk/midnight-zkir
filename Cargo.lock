@@ -1814,9 +1814,9 @@ dependencies = [
 
 [[package]]
 name = "midnight-circuits"
-version = "7.3.0"
+version = "7.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79ba23314560e105bb1da33551199ae9abaa25188589d8308caddbcd8d1f3448"
+checksum = "96e3498734dc18451617b1d448842046b5559ae6e52a331764d857cfcf9930a6"
 dependencies = [
  "base64 0.13.1",
  "ff 0.13.1",
@@ -1995,9 +1995,9 @@ dependencies = [
 
 [[package]]
 name = "midnight-zk-stdlib"
-version = "2.4.0"
+version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73819f4cd779e365545109dbbd759fe0055df4ea73f6e0ddb873281c1c8014ec"
+checksum = "d62bc91a2a6dde0e4092da5bb554c5dff2e6fce44d47982cf0adc158e9325752"
 dependencies = [
  "base64 0.13.1",
  "bincode",
@@ -2124,7 +2124,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3335,7 +3335,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.52.0",

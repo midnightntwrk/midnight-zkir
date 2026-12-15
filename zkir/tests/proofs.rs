@@ -3780,4 +3780,24 @@ mod proof_tests {
         ];
         ec_constants_and_inv0_proof("Curve25519", "Base<Curve25519>", inputs).await;
     }
+
+    // #115: a literal operand wider than `bits` fails synthesis, which key
+    // generation reports as an error rather than a panic.
+    #[actix_rt::test]
+    async fn test_less_than_wide_literal_keygen_error() {
+        let ir_raw = r#"{
+           "version": { "major": 3, "minor": 3 },
+           "inputs": [],
+           "outputs": [],
+           "do_communications_commitment": false,
+           "instructions": [
+               { "op": "less_than", "output": "%t", "a": "0x00", "b": "0x0001", "bits": 8 }
+           ]
+        }"#;
+        let ir = IrSource::load(ir_raw.as_bytes()).unwrap();
+        let Err(err) = ir.keygen(&TestParams).await else {
+            panic!("keygen should fail");
+        };
+        assert!(err.to_string().contains("does not fit in 8 bits"), "{err}");
+    }
 }

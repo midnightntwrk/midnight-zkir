@@ -13,7 +13,7 @@
 
 use anyhow::Result;
 use base_crypto::fab::Alignment;
-use midnight_proofs::dev::cost_model::CircuitModel;
+use midnight_proofs::dev::cost_model::{CircuitModel, dummy_synthesize_run};
 #[cfg(feature = "proptest")]
 use proptest_derive::Arbitrary;
 use rand::{CryptoRng, Rng};
@@ -114,6 +114,7 @@ impl Zkir for IrSource {
         params: &impl ParamsProverProvider,
     ) -> Result<transient_crypto::proofs::VerifierKey, anyhow::Error> {
         use midnight_zk_stdlib::setup_vk;
+        self.check_synthesis()?;
         Ok(transient_crypto::proofs::VerifierKey::from(setup_vk(
             params.get_params(self.k()).await?.as_ref(),
             self,
@@ -125,6 +126,7 @@ impl Zkir for IrSource {
         params: &impl ParamsProverProvider,
     ) -> Result<(ProverKey<Self>, transient_crypto::proofs::VerifierKey), anyhow::Error> {
         use midnight_zk_stdlib::{setup_pk, setup_vk};
+        self.check_synthesis()?;
         let vk = setup_vk(params.get_params(self.k()).await?.as_ref(), self);
         let pk = setup_pk(self, &vk);
         Ok((
@@ -1330,6 +1332,14 @@ impl Model {
 }
 
 impl IrSource {
+    /// Synthesizes the circuit once, returning the synthesis error on which `k`,
+    /// `model` and key generation would otherwise panic.
+    pub fn check_synthesis(&self) -> Result<()> {
+        // `optimal_k` starts at `k = 9`; `None` would run it, and panic, here.
+        let circuit = midnight_zk_stdlib::MidnightCircuit::from_relation(self, Some(9));
+        dummy_synthesize_run(&circuit).map_err(|e| anyhow::anyhow!("{e}"))
+    }
+
     /// Retrieves a model representation of this circuit.
     pub fn model(&self) -> Model {
         Model {

@@ -10,6 +10,10 @@
 - feat: new instructions `EcGenerator` and `EcIdentity`, which load the
   generator (the one `EcMulGenerator` multiplies) or the identity of the curve
   of the given point type.
+- fix: key generation, the `compile`, `compile-many`, `mock-compile` and
+  `mock-compile-many` commands, and the WASM `getK` return an error instead of
+  panicking when the circuit fails synthesis, as with a `less_than` whose
+  literal operand is wider than its comparison width (#115).
 - Bump `midnight-circuits` to 7.3.1 and `midnight-zk-stdlib` to 2.4.1, which
   report an out-of-range bounded element as a synthesis error instead of
   panicking.

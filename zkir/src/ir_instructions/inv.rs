@@ -81,6 +81,33 @@ pub fn inv_offcircuit(x: &IrValue) -> Result<IrValue, anyhow::Error> {
     }
 }
 
+/// Inverts off-circuit the given input, mapping zero to zero.
+/// Supported on the same types as [`inv_offcircuit`].
+///
+/// # Errors
+///
+/// This function results in an error if the input type is not supported.
+pub fn inv0_offcircuit(x: &IrValue) -> Result<IrValue, anyhow::Error> {
+    fn inv0<T: Field>(x: &T) -> T {
+        x.invert().unwrap_or(T::ZERO)
+    }
+    use IrValue::*;
+    match x {
+        Native(a) => Ok(Native(Fr(inv0(&a.0)))),
+        JubjubScalar(s) => Ok(JubjubScalar(inv0(s))),
+        Secp256k1Base(s) => Ok(Secp256k1Base(inv0(s))),
+        Secp256k1Scalar(s) => Ok(Secp256k1Scalar(inv0(s))),
+        Secp256r1Base(s) => Ok(Secp256r1Base(inv0(s))),
+        Secp256r1Scalar(s) => Ok(Secp256r1Scalar(inv0(s))),
+        Curve25519Base(s) => Ok(Curve25519Base(inv0(s))),
+        Curve25519Scalar(s) => Ok(Curve25519Scalar(inv0(s))),
+        _ => Err(anyhow::anyhow!(
+            "Unsupported inversion of {:?}",
+            x.get_type(),
+        )),
+    }
+}
+
 /// Inverts in-circuit the given input.
 /// Inversion is supported on:
 ///   - `Native`
@@ -138,6 +165,46 @@ pub fn inv_incircuit(
             Ok(Curve25519Scalar(r))
         }
 
+        _ => Err(plonk::Error::Synthesis(format!(
+            "Unsupported inversion of {:?}",
+            x.get_type(),
+        ))),
+    }
+}
+
+/// Inverts in-circuit the given input, mapping zero to zero.
+/// Supported on the same types as [`inv_incircuit`].
+///
+/// # Errors
+///
+/// This function results in an error if the input type is not supported.
+pub fn inv0_incircuit(
+    std_lib: &ZkStdLib,
+    layouter: &mut impl Layouter<F>,
+    x: &CircuitValue,
+) -> Result<CircuitValue, plonk::Error> {
+    use CircuitValue::*;
+    match x {
+        Native(a) => std_lib.inv0(layouter, a).map(Native),
+        JubjubScalar(a) => ArithInstructions::inv0(std_lib.jubjub(), layouter, a).map(JubjubScalar),
+        Secp256k1Base(a) => (std_lib.secp256k1().base_field_chip())
+            .inv0(layouter, a)
+            .map(Secp256k1Base),
+        Secp256k1Scalar(a) => (std_lib.secp256k1().scalar_field_chip())
+            .inv0(layouter, a)
+            .map(Secp256k1Scalar),
+        Secp256r1Base(a) => (std_lib.p256().base_field_chip())
+            .inv0(layouter, a)
+            .map(Secp256r1Base),
+        Secp256r1Scalar(a) => (std_lib.p256().scalar_field_chip())
+            .inv0(layouter, a)
+            .map(Secp256r1Scalar),
+        Curve25519Base(a) => (std_lib.curve25519().base_field_chip())
+            .inv0(layouter, a)
+            .map(Curve25519Base),
+        Curve25519Scalar(a) => (std_lib.curve25519().scalar_field_chip())
+            .inv0(layouter, a)
+            .map(Curve25519Scalar),
         _ => Err(plonk::Error::Synthesis(format!(
             "Unsupported inversion of {:?}",
             x.get_type(),
@@ -206,5 +273,27 @@ mod tests {
             inv_offcircuit(&Curve25519Scalar(x)).unwrap(),
             Curve25519Scalar(Field::invert(&x).unwrap())
         );
+    }
+
+    #[test]
+    fn test_inv0() {
+        use IrValue::*;
+
+        let nonzero = [
+            Native(Fr(F::random(OsRng))),
+            JubjubScalar(JubjubFr::random(OsRng)),
+            Secp256k1Base(k256::Fp::random(OsRng)),
+            Secp256k1Scalar(k256::Fq::random(OsRng)),
+            Secp256r1Base(p256::Fp::random(OsRng)),
+            Secp256r1Scalar(p256::Fq::random(OsRng)),
+            Curve25519Base(curve25519::Fp::random(OsRng)),
+            Curve25519Scalar(<curve25519::Scalar as Field>::random(OsRng)),
+        ];
+        for x in nonzero {
+            assert_eq!(inv0_offcircuit(&x).unwrap(), inv_offcircuit(&x).unwrap());
+            let zero = IrValue::default(&x.get_type());
+            assert_eq!(inv0_offcircuit(&zero).unwrap(), zero);
+        }
+        assert!(inv0_offcircuit(&Bool(false)).is_err());
     }
 }

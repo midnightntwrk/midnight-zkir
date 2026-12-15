@@ -66,6 +66,7 @@ impl TypeMemory {
             | I::Mul { a, output, .. }
             | I::Neg { a, output }
             | I::Inv { a, output }
+            | I::Inv0 { a, output }
             | I::CondSelect { a, output, .. }
             | I::EcMul { a, output, .. }
             | I::Copy { val: a, output } => self.insert(output, self.type_of(a)?),
@@ -96,7 +97,9 @@ impl TypeMemory {
             | I::PrivateInput { val_t, output, .. }
             | I::FromBytes { val_t, output, .. }
             | I::FromBytes32 { val_t, output, .. }
-            | I::LoadConstant { val_t, output, .. } => self.insert(output, val_t.clone()),
+            | I::LoadConstant { val_t, output, .. }
+            | I::EcGenerator { val_t, output }
+            | I::EcIdentity { val_t, output } => self.insert(output, val_t.clone()),
 
             I::JubjubScalarFromNative { output, .. } => self.insert(output, IrType::JubjubScalar),
 

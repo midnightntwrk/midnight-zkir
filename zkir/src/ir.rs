@@ -67,8 +67,9 @@ tag_enforcement_test!(ProverKey<IrSource>);
 pub enum IrMinorVersion {
     V0,
     V1,
-    #[default]
     V2,
+    #[default]
+    V3,
 }
 
 impl Zkir for IrSource {
@@ -1267,6 +1268,40 @@ pub enum Instruction {
     //
     // ==================== END OF ZKIR 3.1 INSTRUCTIONS ====================
     //
+    /// Inverts `a`, mapping zero to zero. Supported on the same types as `Inv`.
+    ///
+    /// One output `a^(-1)`, or zero if `a` is zero
+    Inv0 {
+        /// The value to invert
+        a: Operand,
+        /// The output variable name
+        output: Identifier,
+    },
+    /// The generator of a curve, the same one `EcMulGenerator` multiplies.
+    /// Supported on `JubjubPoint`, `Secp256k1Point`, `Secp256r1Point` and
+    /// `Curve25519Point`.
+    ///
+    /// Outputs 1 element, the generator
+    EcGenerator {
+        /// The point type of the curve
+        #[serde(rename = "type")]
+        val_t: IrType,
+        /// The output variable name
+        output: Identifier,
+    },
+    /// The identity of a curve. Supported on the same types as `EcGenerator`.
+    ///
+    /// Outputs 1 element, the identity
+    EcIdentity {
+        /// The point type of the curve
+        #[serde(rename = "type")]
+        val_t: IrType,
+        /// The output variable name
+        output: Identifier,
+    },
+    //
+    // ==================== END OF ZKIR 3.3 INSTRUCTIONS ====================
+    //
 }
 tag_enforcement_test!(Instruction);
 
@@ -1317,7 +1352,7 @@ impl IrSource {
                 match ver {
                     SerdeVersion {
                         major: 3,
-                        minor: 0..=2,
+                        minor: 0..=3,
                     } => {
                         obj.insert(
                             "version".into(),

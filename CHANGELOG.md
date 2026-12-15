@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- feat: accept IR version 3.3 (`IrMinorVersion::V3`, now the default); 3.0
+  to 3.2 IR still loads. As before, no instruction is gated on the minor
+  version.
+- feat: new instruction `Inv0`, which inverts like `Inv` but maps zero to
+  zero, on every type `Inv` supports.
+- feat: new instructions `EcGenerator` and `EcIdentity`, which load the
+  generator (the one `EcMulGenerator` multiplies) or the identity of the curve
+  of the given point type.
+
 ## ZKIR 3.2.1
 
 ### Fixes

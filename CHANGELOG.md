@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- feat: new instruction `Inv0`, which inverts like `Inv` but maps zero to
+  zero, on every type `Inv` supports.
+- feat: new instructions `EcGenerator` and `EcIdentity`, which load the
+  generator (the one `EcMulGenerator` multiplies) or the identity of the curve
+  of the given point type.
+
 ## ZKIR 4.0.0-rc.2
 
 Second ZKIR 4 release candidate. It covers everything since ZKIR 3.2.0,

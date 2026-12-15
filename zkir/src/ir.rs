@@ -1383,6 +1383,37 @@ pub enum Instruction {
         /// The accumulator to verify.
         input: Operand,
     },
+    /// Inverts `a`, mapping zero to zero. Supported on the same types as `Inv`.
+    ///
+    /// One output `a^(-1)`, or zero if `a` is zero
+    Inv0 {
+        /// The value to invert
+        a: Operand,
+        /// The output variable name
+        output: Identifier,
+    },
+    /// The generator of a curve, the same one `EcMulGenerator` multiplies.
+    /// Supported on `JubjubPoint`, `Secp256k1Point`, `Secp256r1Point` and
+    /// `Curve25519Point`.
+    ///
+    /// Outputs 1 element, the generator
+    EcGenerator {
+        /// The point type of the curve
+        #[serde(rename = "type")]
+        val_t: IrType,
+        /// The output variable name
+        output: Identifier,
+    },
+    /// The identity of a curve. Supported on the same types as `EcGenerator`.
+    ///
+    /// Outputs 1 element, the identity
+    EcIdentity {
+        /// The point type of the curve
+        #[serde(rename = "type")]
+        val_t: IrType,
+        /// The output variable name
+        output: Identifier,
+    },
     //
     // ==================== END OF ZKIR 4 INSTRUCTIONS ====================
     //

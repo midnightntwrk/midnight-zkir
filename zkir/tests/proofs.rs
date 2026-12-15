@@ -3852,4 +3852,137 @@ mod proof_tests {
             "a Native constant with 2 field elements should be rejected"
         );
     }
+
+    // Proves on `curve` that `ec_generator` is the generator `ec_mul_generator`
+    // multiplies, that `ec_identity` is the identity, and that `inv0` maps zero
+    // to zero and agrees with `inv` elsewhere, on both the base and scalar
+    // fields. `inputs` are the identity, a zero and a non-zero base element,
+    // and a zero, a non-zero and a unit scalar.
+    async fn ec_constants_and_inv0_proof(curve: &str, base_t: &str, inputs: [IrValue; 6]) {
+        let ir_raw = format!(
+            r#"{{
+           "version": {{ "major": 4, "minor": 0 }},
+           "inputs": [
+              {{ "name": "%id",  "type": "Point<{curve}>"  }},
+              {{ "name": "%b0",  "type": "{base_t}"        }},
+              {{ "name": "%b",   "type": "{base_t}"        }},
+              {{ "name": "%s0",  "type": "Scalar<{curve}>" }},
+              {{ "name": "%s",   "type": "Scalar<{curve}>" }},
+              {{ "name": "%one", "type": "Scalar<{curve}>" }}
+           ],
+           "outputs": [],
+           "do_communications_commitment": false,
+           "instructions": [
+               {{ "op": "ec_generator", "type": "Point<{curve}>", "output": "%g" }},
+               {{ "op": "ec_mul_generator", "scalar": "%one", "output": "%g1" }},
+               {{ "op": "test_eq", "a": "%g", "b": "%g1", "output": "%t0" }},
+               {{ "op": "assert", "cond": "%t0" }},
+               {{ "op": "ec_identity", "type": "Point<{curve}>", "output": "%e" }},
+               {{ "op": "test_eq", "a": "%e", "b": "%id", "output": "%t1" }},
+               {{ "op": "assert", "cond": "%t1" }},
+               {{ "op": "inv0", "a": "%b0", "output": "%b0_inv0" }},
+               {{ "op": "test_eq", "a": "%b0_inv0", "b": "%b0", "output": "%t2" }},
+               {{ "op": "assert", "cond": "%t2" }},
+               {{ "op": "inv0", "a": "%b", "output": "%b_inv0" }},
+               {{ "op": "inv", "a": "%b", "output": "%b_inv" }},
+               {{ "op": "test_eq", "a": "%b_inv0", "b": "%b_inv", "output": "%t3" }},
+               {{ "op": "assert", "cond": "%t3" }},
+               {{ "op": "inv0", "a": "%s0", "output": "%s0_inv0" }},
+               {{ "op": "test_eq", "a": "%s0_inv0", "b": "%s0", "output": "%t4" }},
+               {{ "op": "assert", "cond": "%t4" }},
+               {{ "op": "inv0", "a": "%s", "output": "%s_inv0" }},
+               {{ "op": "inv", "a": "%s", "output": "%s_inv" }},
+               {{ "op": "test_eq", "a": "%s_inv0", "b": "%s_inv", "output": "%t5" }},
+               {{ "op": "assert", "cond": "%t5" }}
+           ]
+        }}"#
+        );
+        let ir = IrSource::load(ir_raw.as_bytes()).unwrap();
+
+        let (pk, vk) = ir.keygen(&TestParams).await.unwrap();
+        let preimage = ProofPreimage {
+            inner_proofs: vec![],
+            binding_input: 42.into(),
+            communications_commitment: None,
+            inputs: inputs
+                .iter()
+                .flat_map(encode_offcircuit)
+                .map(|x| x.try_into().unwrap())
+                .collect(),
+            private_transcript: vec![],
+            public_transcript_inputs: vec![],
+            public_transcript_outputs: vec![],
+            key_location: KeyLocation(Cow::Borrowed("builtin")),
+        };
+        let (proof, _) = preimage
+            .prove::<IrSource>(
+                &mut ChaCha20Rng::from_seed([42; 32]),
+                &TestParams,
+                &TestResolver {
+                    pk: pk.clone(),
+                    vk: vk.clone(),
+                    ir: ir.clone(),
+                },
+            )
+            .await
+            .unwrap();
+        vk.verify(&PARAMS_VERIFIER, &proof, [42.into()].into_iter())
+            .unwrap();
+    }
+
+    #[actix_rt::test]
+    async fn test_jubjub_ec_constants_and_inv0_proof() {
+        use IrValue::*;
+        let inputs = [
+            JubjubPoint(JubjubSubgroup::identity()),
+            Native(0.into()),
+            Native(transient_crypto::curve::Fr(Field::random(OsRng))),
+            JubjubScalar(JubjubFr::ZERO),
+            JubjubScalar(JubjubFr::random(OsRng)),
+            JubjubScalar(JubjubFr::ONE),
+        ];
+        ec_constants_and_inv0_proof("Jubjub", "Scalar<BLS12-381>", inputs).await;
+    }
+
+    #[actix_rt::test]
+    async fn test_secp256k1_ec_constants_and_inv0_proof() {
+        use IrValue::*;
+        let inputs = [
+            Secp256k1Point(k256::K256::identity()),
+            Secp256k1Base(k256::Fp::ZERO),
+            Secp256k1Base(k256::Fp::random(OsRng)),
+            Secp256k1Scalar(k256::Fq::ZERO),
+            Secp256k1Scalar(k256::Fq::random(OsRng)),
+            Secp256k1Scalar(k256::Fq::ONE),
+        ];
+        ec_constants_and_inv0_proof("Secp256k1", "Base<Secp256k1>", inputs).await;
+    }
+
+    #[actix_rt::test]
+    async fn test_secp256r1_ec_constants_and_inv0_proof() {
+        use IrValue::*;
+        let inputs = [
+            Secp256r1Point(p256::P256::identity()),
+            Secp256r1Base(p256::Fp::ZERO),
+            Secp256r1Base(p256::Fp::random(OsRng)),
+            Secp256r1Scalar(p256::Fq::ZERO),
+            Secp256r1Scalar(p256::Fq::random(OsRng)),
+            Secp256r1Scalar(p256::Fq::ONE),
+        ];
+        ec_constants_and_inv0_proof("Secp256r1", "Base<Secp256r1>", inputs).await;
+    }
+
+    #[actix_rt::test]
+    async fn test_curve25519_ec_constants_and_inv0_proof() {
+        use IrValue::*;
+        let inputs = [
+            Curve25519Point(curve25519::Curve25519Subgroup::identity()),
+            Curve25519Base(curve25519::Fp::ZERO),
+            Curve25519Base(curve25519::Fp::random(OsRng)),
+            Curve25519Scalar(<curve25519::Scalar as Field>::ZERO),
+            Curve25519Scalar(<curve25519::Scalar as Field>::random(OsRng)),
+            Curve25519Scalar(<curve25519::Scalar as Field>::ONE),
+        ];
+        ec_constants_and_inv0_proof("Curve25519", "Base<Curve25519>", inputs).await;
+    }
 }

@@ -10,6 +10,9 @@
 - feat: new instructions `EcGenerator` and `EcIdentity`, which load the
   generator (the one `EcMulGenerator` multiplies) or the identity of the curve
   of the given point type.
+- Bump `midnight-circuits` to 7.3.1 and `midnight-zk-stdlib` to 2.4.1, which
+  report an out-of-range bounded element as a synthesis error instead of
+  panicking.
 
 ## ZKIR 3.2.1
 

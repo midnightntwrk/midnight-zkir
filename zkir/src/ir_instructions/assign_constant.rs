@@ -11,14 +11,51 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+use group::Group;
 use midnight_circuits::instructions::AssignmentInstructions;
+use midnight_curves::{JubjubSubgroup, curve25519, k256, p256};
 use midnight_proofs::{circuit::Layouter, plonk::Error};
 use midnight_zk_stdlib::ZkStdLib;
 
 use crate::{
     ir_instructions::F,
-    ir_types::{CircuitValue, IrValue},
+    ir_types::{CircuitValue, IrType, IrValue},
 };
+
+/// The generator of the curve of point type `t`, the one `EcMulGenerator`
+/// multiplies. Supported on `JubjubPoint`, `Secp256k1Point`,
+/// `Secp256r1Point` and `Curve25519Point`.
+///
+/// # Errors
+///
+/// This function results in an error if `t` is not supported.
+pub fn ec_generator(t: &IrType) -> Result<IrValue, anyhow::Error> {
+    use IrValue::*;
+    match t {
+        IrType::JubjubPoint => Ok(JubjubPoint(JubjubSubgroup::generator())),
+        IrType::Secp256k1Point => Ok(Secp256k1Point(k256::K256::generator())),
+        IrType::Secp256r1Point => Ok(Secp256r1Point(p256::P256::generator())),
+        IrType::Curve25519Point => Ok(Curve25519Point(curve25519::Curve25519Subgroup::generator())),
+        _ => Err(anyhow::anyhow!("Unsupported generator of {t:?}")),
+    }
+}
+
+/// The identity of the curve of point type `t`. Supported on the same types
+/// as [`ec_generator`].
+///
+/// # Errors
+///
+/// This function results in an error if `t` is not supported.
+pub fn ec_identity(t: &IrType) -> Result<IrValue, anyhow::Error> {
+    use IrValue::*;
+    match t {
+        IrType::JubjubPoint => Ok(JubjubPoint(JubjubSubgroup::identity())),
+        IrType::Secp256k1Point => Ok(Secp256k1Point(k256::K256::identity())),
+        IrType::Secp256r1Point => Ok(Secp256r1Point(p256::P256::identity())),
+        IrType::Curve25519Point => Ok(Curve25519Point(curve25519::Curve25519Subgroup::identity())),
+        _ => Err(anyhow::anyhow!("Unsupported identity of {t:?}")),
+    }
+}
 
 /// Assigns a fixed (constant) in-circuit value from a concrete [`IrValue`].
 ///

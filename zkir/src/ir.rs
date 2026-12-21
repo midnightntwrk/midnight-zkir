@@ -1270,7 +1270,8 @@ pub enum Instruction {
     //
     // ==================== END OF ZKIR 3.1 INSTRUCTIONS ====================
     //
-    /// Inverts `a`, mapping zero to zero. Supported on the same types as `Inv`.
+    /// Inverts `a`, mapping zero to zero. Applies to fields only (where zero
+    /// and multiplication are well defined): the same types as `Inv`.
     ///
     /// One output `a^(-1)`, or zero if `a` is zero
     Inv0 {

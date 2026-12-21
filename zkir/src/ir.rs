@@ -13,7 +13,7 @@
 
 use anyhow::Result;
 use base_crypto::fab::Alignment;
-use midnight_proofs::dev::cost_model::CircuitModel;
+use midnight_proofs::dev::cost_model::{CircuitModel, dummy_synthesize_run};
 #[cfg(feature = "proptest")]
 use proptest_derive::Arbitrary;
 use rand::{CryptoRng, Rng};
@@ -67,8 +67,9 @@ tag_enforcement_test!(ProverKey<IrSource>);
 pub enum IrMinorVersion {
     V0,
     V1,
-    #[default]
     V2,
+    #[default]
+    V3,
 }
 
 impl Zkir for IrSource {
@@ -113,6 +114,7 @@ impl Zkir for IrSource {
         params: &impl ParamsProverProvider,
     ) -> Result<transient_crypto::proofs::VerifierKey, anyhow::Error> {
         use midnight_zk_stdlib::setup_vk;
+        self.check_synthesis()?;
         Ok(transient_crypto::proofs::VerifierKey::from(setup_vk(
             params.get_params(self.k()).await?.as_ref(),
             self,
@@ -124,6 +126,7 @@ impl Zkir for IrSource {
         params: &impl ParamsProverProvider,
     ) -> Result<(ProverKey<Self>, transient_crypto::proofs::VerifierKey), anyhow::Error> {
         use midnight_zk_stdlib::{setup_pk, setup_vk};
+        self.check_synthesis()?;
         let vk = setup_vk(params.get_params(self.k()).await?.as_ref(), self);
         let pk = setup_pk(self, &vk);
         Ok((
@@ -1267,6 +1270,41 @@ pub enum Instruction {
     //
     // ==================== END OF ZKIR 3.1 INSTRUCTIONS ====================
     //
+    /// Inverts `a`, mapping zero to zero. Applies to fields only (where zero
+    /// and multiplication are well defined): the same types as `Inv`.
+    ///
+    /// One output `a^(-1)`, or zero if `a` is zero
+    Inv0 {
+        /// The value to invert
+        a: Operand,
+        /// The output variable name
+        output: Identifier,
+    },
+    /// The generator of a curve, the same one `EcMulGenerator` multiplies.
+    /// Supported on `JubjubPoint`, `Secp256k1Point`, `Secp256r1Point` and
+    /// `Curve25519Point`.
+    ///
+    /// Outputs 1 element, the generator
+    EcGenerator {
+        /// The point type of the curve
+        #[serde(rename = "type")]
+        val_t: IrType,
+        /// The output variable name
+        output: Identifier,
+    },
+    /// The identity of a curve. Supported on the same types as `EcGenerator`.
+    ///
+    /// Outputs 1 element, the identity
+    EcIdentity {
+        /// The point type of the curve
+        #[serde(rename = "type")]
+        val_t: IrType,
+        /// The output variable name
+        output: Identifier,
+    },
+    //
+    // ==================== END OF ZKIR 3.3 INSTRUCTIONS ====================
+    //
 }
 tag_enforcement_test!(Instruction);
 
@@ -1295,6 +1333,14 @@ impl Model {
 }
 
 impl IrSource {
+    /// Synthesizes the circuit once, returning the synthesis error on which `k`,
+    /// `model` and key generation would otherwise panic.
+    pub fn check_synthesis(&self) -> Result<()> {
+        // `optimal_k` starts at `k = 9`; `None` would run it, and panic, here.
+        let circuit = midnight_zk_stdlib::MidnightCircuit::from_relation(self, Some(9));
+        dummy_synthesize_run(&circuit).map_err(|e| anyhow::anyhow!("{e}"))
+    }
+
     /// Retrieves a model representation of this circuit.
     pub fn model(&self) -> Model {
         Model {
@@ -1317,7 +1363,7 @@ impl IrSource {
                 match ver {
                     SerdeVersion {
                         major: 3,
-                        minor: 0..=2,
+                        minor: 0..=3,
                     } => {
                         obj.insert(
                             "version".into(),

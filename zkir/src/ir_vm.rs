@@ -13,7 +13,9 @@
 
 use crate::ir_instructions::add::{add_incircuit, add_offcircuit};
 use crate::ir_instructions::assign::assign_incircuit;
-use crate::ir_instructions::assign_constant::assign_constant_incircuit;
+use crate::ir_instructions::assign_constant::{
+    assign_constant_incircuit, ec_generator, ec_identity,
+};
 use crate::ir_instructions::constrain_eq::{constrain_eq_incircuit, constrain_eq_offcircuit};
 use crate::ir_instructions::ec_mul::{ec_mul_incircuit, ec_mul_offcircuit};
 use crate::ir_instructions::encode::{
@@ -28,7 +30,7 @@ use crate::ir_instructions::from_coordinates::{
 use crate::ir_instructions::into_coordinates::{
     into_coordinates_incircuit, into_coordinates_offcircuit,
 };
-use crate::ir_instructions::inv::{inv_incircuit, inv_offcircuit};
+use crate::ir_instructions::inv::{inv_incircuit, inv_offcircuit, inv0_incircuit, inv0_offcircuit};
 use crate::ir_instructions::mul::{mul_incircuit, mul_offcircuit};
 use crate::ir_instructions::neg::{neg_incircuit, neg_offcircuit};
 use crate::ir_instructions::select::{select_incircuit, select_offcircuit};
@@ -380,6 +382,11 @@ impl IrSource {
                     let result = inv_offcircuit(&a)?;
                     memory.insert(output.clone(), result);
                 }
+                I::Inv0 { a, output } => {
+                    let a = resolve_operand(&memory, a)?;
+                    let result = inv0_offcircuit(&a)?;
+                    memory.insert(output.clone(), result);
+                }
                 I::Not { a, output } => {
                     let result = IrValue::Native((!resolve_operand_bool(&memory, a)?).into());
                     memory.insert(output.clone(), result);
@@ -650,6 +657,12 @@ impl IrSource {
                     };
                     let r = ec_mul_offcircuit(&p, &s)?;
                     memory.insert(output.clone(), r);
+                }
+                I::EcGenerator { val_t, output } => {
+                    memory.insert(output.clone(), ec_generator(val_t)?);
+                }
+                I::EcIdentity { val_t, output } => {
+                    memory.insert(output.clone(), ec_identity(val_t)?);
                 }
                 I::IntoCoordinates { point, outputs } => {
                     let p = resolve_operand(&memory, point)?;
@@ -1196,6 +1209,11 @@ impl Relation for IrSource {
                     let result = inv_incircuit(std, layouter, &a_val)?;
                     mem_insert(output.clone(), result, &mut memory)?;
                 }
+                I::Inv0 { a, output } => {
+                    let a_val = resolve_operand(std, layouter, &memory, a)?;
+                    let result = inv0_incircuit(std, layouter, &a_val)?;
+                    mem_insert(output.clone(), result, &mut memory)?;
+                }
                 I::Not { a, output } => {
                     let a_val = resolve_operand(std, layouter, &memory, a)?;
                     let a: AssignedNative<_> = a_val.try_into()?;
@@ -1348,6 +1366,16 @@ impl Relation for IrSource {
                     };
                     let r = ec_mul_incircuit(std, layouter, &p, &s)?;
                     mem_insert(output.clone(), r, &mut memory)?;
+                }
+                I::EcGenerator { val_t, output } => {
+                    let g = ec_generator(val_t).map_err(|e| Error::Synthesis(e.to_string()))?;
+                    let g = assign_constant_incircuit(std, layouter, &g)?;
+                    mem_insert(output.clone(), g, &mut memory)?;
+                }
+                I::EcIdentity { val_t, output } => {
+                    let id = ec_identity(val_t).map_err(|e| Error::Synthesis(e.to_string()))?;
+                    let id = assign_constant_incircuit(std, layouter, &id)?;
+                    mem_insert(output.clone(), id, &mut memory)?;
                 }
                 I::HashToCurve { inputs, output } => {
                     let mut resolved_inputs = Vec::new();

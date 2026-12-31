@@ -11,6 +11,10 @@ name = "zkir"
 path = "src/main.rs"
 required-features = ["binary"]
 
+[[test]]
+name = "cli"
+required-features = ["binary"]
+
 [features]
 binary = [
   "dep:log",

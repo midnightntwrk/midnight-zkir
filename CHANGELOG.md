@@ -14,6 +14,9 @@
   `mock-compile-many` commands, and the WASM `getK` return an error instead of
   panicking when the circuit fails synthesis, as with a `less_than` whose
   literal operand is wider than its comparison width (#115).
+- fix: `compile-many` and `mock-compile-many` handle a file name with a dot in
+  it, such as `counter.one.zkir`. Previously the file was not found, or
+  `counter.zkir` was silently compiled in its place (#122).
 - Bump `midnight-circuits` to 7.3.1 and `midnight-zk-stdlib` to 2.4.1, which
   report an out-of-range bounded element as a synthesis error instead of
   panicking.

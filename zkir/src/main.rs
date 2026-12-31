@@ -92,9 +92,18 @@ fn maybe_bzkir(path: impl AsRef<Path>) -> anyhow::Result<IrSource> {
     }
 }
 
+/// Appends `.{extension}` to `path`. Unlike [`Path::with_extension`], this keeps
+/// a dot that is already in the file name: `a.b` becomes `a.b.zkir`, not `a.zkir`.
+fn append_extension(path: impl AsRef<Path>, extension: &str) -> PathBuf {
+    let mut path = path.as_ref().as_os_str().to_owned();
+    path.push(".");
+    path.push(extension);
+    path.into()
+}
+
 fn without_extension(path: impl AsRef<Path>) -> anyhow::Result<IrSource> {
-    let zkir = path.as_ref().to_owned().with_extension("zkir");
-    let bzkir = path.as_ref().to_owned().with_extension("bzkir");
+    let zkir = append_extension(&path, "zkir");
+    let bzkir = append_extension(&path, "bzkir");
     if std::fs::exists(&zkir)? {
         maybe_bzkir(zkir)
     } else {
@@ -218,10 +227,14 @@ async fn main() -> anyhow::Result<()> {
             for (file, (pb, ir, k)) in files.iter().zip(data.iter()) {
                 prog += 1u64 << *k as u64;
                 n += 1;
-                let mut pk_file =
-                    BufWriter::new(File::create(key_dir.join(file).with_extension("prover"))?);
-                let mut vk_file =
-                    BufWriter::new(File::create(key_dir.join(file).with_extension("verifier"))?);
+                let mut pk_file = BufWriter::new(File::create(append_extension(
+                    key_dir.join(file),
+                    "prover",
+                ))?);
+                let mut vk_file = BufWriter::new(File::create(append_extension(
+                    key_dir.join(file),
+                    "verifier",
+                ))?);
                 pb.enable_steady_tick(Duration::from_millis(100));
                 let (pk, vk) = ir.keygen(&pp).await?;
                 tagged_serialize(&pk, &mut pk_file)?;
@@ -272,4 +285,24 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::append_extension;
+    use std::path::Path;
+
+    #[test]
+    fn append_extension_keeps_dots_in_the_name() {
+        for extension in ["zkir", "bzkir", "prover", "verifier"] {
+            assert_eq!(
+                append_extension("dir/counter", extension),
+                Path::new(&format!("dir/counter.{extension}"))
+            );
+            assert_eq!(
+                append_extension("dir/counter.two", extension),
+                Path::new(&format!("dir/counter.two.{extension}"))
+            );
+        }
+    }
 }
